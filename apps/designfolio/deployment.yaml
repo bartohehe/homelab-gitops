@@ -61,7 +61,7 @@ spec:
                 secretKeyRef:
                   name: designfolio
                   key: APP_TOKEN
-                  optional: false
+                  optional: true
           # Przy pierwszym starcie na dużym katalogu migracje i budowa indeksu
           # wyszukiwania mogą chwilę potrwać — startupProbe daje na to do 2 minut,
           # zanim do gry wejdzie livenessProbe.
