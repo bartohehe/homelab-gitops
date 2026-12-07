@@ -29,6 +29,9 @@ spec:
                 secretKeyRef:
                   name: mymind-db
                   key: DATABASE_URL
+          envFrom:
+            - secretRef:
+                  name: mymind-auth
           resources:
             requests:
               cpu: 100m
