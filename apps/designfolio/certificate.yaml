@@ -1,0 +1,12 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: designfolio-tls
+  namespace: designfolio
+spec:
+  secretName: designfolio-tls
+  dnsNames:
+    - designfolio.k8s.home.arpa
+  issuerRef:
+    name: homelab-ca
+    kind: ClusterIssuer
