@@ -10,7 +10,7 @@ spec:
   tls:
     - hosts:
         - argocd.k8s.home.arpa
-      secretName: agrocd-tls
+      secretName: argocd-tls
   rules:
     - host: argocd.k8s.home.arpa
       http:
