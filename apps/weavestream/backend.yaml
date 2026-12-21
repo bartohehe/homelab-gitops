@@ -1,0 +1,110 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: weavestream-backend
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  progressDeadlineSeconds: 900
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels: {app: weavestream-backend}
+  template:
+    metadata:
+      labels: {app: weavestream-backend}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+      # Ten sam węzeł i wspólne wolumeny RWO także po dodaniu kolejnych węzłów.
+      initContainers:
+        - name: wait-postgres
+          image: postgres:16-alpine
+          securityContext: {allowPrivilegeEscalation: false, runAsUser: 70}
+          command: [sh, -ec, 'until pg_isready -h postgres -U weavestream -d weavestream; do sleep 3; done']
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 96Mi}
+        - name: wait-redis
+          image: redis:7-alpine
+          securityContext: {allowPrivilegeEscalation: false, runAsUser: 999}
+          env:
+            - name: REDISCLI_AUTH
+              valueFrom:
+                secretKeyRef: {name: weavestream-secrets, key: REDIS_PASSWORD}
+          command: [sh, -ec, 'until [ "$(redis-cli -h redis ping)" = PONG ]; do sleep 3; done']
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 96Mi}
+      containers:
+        - name: api
+          image: ghcr.io/weavestream/weavestream-api
+          securityContext: {allowPrivilegeEscalation: false}
+          # args zachowuje oryginalny entrypoint, który ustawia uprawnienia PVC.
+          args:
+            - sh
+            - -ec
+            - |
+              cd /app/packages/db
+              ./node_modules/.bin/prisma migrate deploy
+              cd /app/apps/api
+              exec node dist/main.js
+          ports:
+            - {name: http, containerPort: 4000}
+          envFrom:
+            - configMapRef: {name: weavestream-settings}
+            - secretRef: {name: weavestream-secrets}
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 4
+            failureThreshold: 120
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            timeoutSeconds: 4
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 4
+          resources:
+            requests: {cpu: 150m, memory: 384Mi}
+            limits: {memory: 1536Mi}
+          volumeMounts:
+            - {name: files, mountPath: /var/lib/weavestream/files}
+            - {name: backup, mountPath: /var/lib/weavestream/backup, readOnly: true}
+        - name: worker
+          image: ghcr.io/weavestream/weavestream-worker
+          securityContext: {allowPrivilegeEscalation: false}
+          args:
+            - sh
+            - -ec
+            - |
+              until node -e "fetch('http://127.0.0.1:4000/health',{signal:AbortSignal.timeout(5000)}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; do
+                sleep 5
+              done
+              touch /tmp/api-ready
+              exec node dist/main.js
+          readinessProbe:
+            exec:
+              command: [sh, -ec, "test -f /tmp/api-ready"]
+            periodSeconds: 10
+            timeoutSeconds: 3
+          envFrom:
+            - configMapRef: {name: weavestream-settings}
+            - secretRef: {name: weavestream-secrets}
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 1Gi}
+          volumeMounts:
+            - {name: files, mountPath: /var/lib/weavestream/files}
+            - {name: backup, mountPath: /var/lib/weavestream/backup}
+      volumes:
+        - name: files
+          persistentVolumeClaim: {claimName: weavestream-files}
+        - name: backup
+          persistentVolumeClaim: {claimName: weavestream-backup}

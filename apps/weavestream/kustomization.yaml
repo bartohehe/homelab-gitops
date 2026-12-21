@@ -1,0 +1,33 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: weavestream
+resources:
+  - namespace.yaml
+  - pvc.yaml
+  - services.yaml
+  - postgres.yaml
+  - redis.yaml
+  - backend.yaml
+  - web.yaml
+  - networkpolicy.yaml
+  - certificate.yaml
+  - ingress.yaml
+configMapGenerator:
+  - name: weavestream-settings
+    literals:
+      - NODE_ENV=production
+      - APP_URL=https://weavestream.k8s.home.arpa
+      - API_URL=https://weavestream.k8s.home.arpa/api
+      - TRUST_PROXY_HOPS=1
+      - FILE_STORAGE_DIR=/var/lib/weavestream/files
+      - BACKUP_STORAGE_DIR=/var/lib/weavestream/backup
+images:
+  - name: ghcr.io/weavestream/weavestream-api
+    newTag: "1.19.0"
+    digest: sha256:a05edcf409ad4663bae926ebdd5f6be79fb42e80d190dc7c68946087eaa4aaf7
+  - name: ghcr.io/weavestream/weavestream-worker
+    newTag: "1.19.0"
+    digest: sha256:4a2358bc5f9b02cde7bcd295a44a6ad030c5f5e9233395f85098e0342fa3c7db
+  - name: ghcr.io/weavestream/weavestream-web
+    newTag: "1.19.0"
+    digest: sha256:4273f1d10bfc072bf255f099897bbb23f8df8f6db992e8fe659bc2e37f2645f7

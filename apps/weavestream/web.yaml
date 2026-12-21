@@ -1,0 +1,53 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: weavestream-web
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  progressDeadlineSeconds: 900
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels: {app: weavestream-web}
+  template:
+    metadata:
+      labels: {app: weavestream-web}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: web
+          image: ghcr.io/weavestream/weavestream-web
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          ports:
+            - {name: http, containerPort: 3000}
+          envFrom:
+            - configMapRef: {name: weavestream-settings}
+          env:
+            - {name: API_INTERNAL_URL, value: "http://api:4000"}
+            - name: COOKIE_SIGNING_KEY
+              valueFrom:
+                secretKeyRef: {name: weavestream-secrets, key: COOKIE_SIGNING_KEY}
+          startupProbe:
+            httpGet: {path: /login, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 120
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            timeoutSeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 4
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 1Gi}

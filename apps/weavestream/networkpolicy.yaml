@@ -1,0 +1,34 @@
+# Wymaga CNI obsługującego NetworkPolicy. Traefik łączy się wyłącznie z web.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: backend-from-web
+spec:
+  podSelector:
+    matchLabels: {app: weavestream-backend}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app: weavestream-web}
+      ports:
+        - {protocol: TCP, port: 4000}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: storage-from-backend
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values: [weavestream-postgres, weavestream-redis]
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app: weavestream-backend}
+      ports:
+        - {protocol: TCP, port: 5432}
+        - {protocol: TCP, port: 6379}
