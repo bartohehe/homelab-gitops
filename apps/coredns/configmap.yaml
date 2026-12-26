@@ -7,17 +7,37 @@ data:
   Corefile: |
     k8s.home.arpa:53 {
         errors
+        metadata
+        log . "{common} {/forward/upstream}"
+        prometheus :9153
         file /etc/coredns/db.k8s.home.arpa k8s.home.arpa {
+            reload 30s
+        }
+    }
+
+    home.arpa:53 {
+        errors
+        metadata
+        log . "{common} {/forward/upstream}"
+        prometheus :9153
+        hosts /etc/coredns/static.hosts {
+            fallthrough
+        }
+        file /etc/coredns/db.home.arpa home.arpa {
             reload 30s
         }
     }
 
     .:53 {
         errors
+        metadata
+        log . "{common} {/forward/upstream}"
+        prometheus :9153
         health :8080
         ready :8181
         cache 60
         forward . 1.1.1.1 9.9.9.9
+        reload
     }
 
   db.k8s.home.arpa: |
@@ -37,3 +57,24 @@ data:
     ns1 IN A 192.168.1.241
     api IN A 192.168.1.38
     *   IN A 192.168.1.240
+
+  db.home.arpa: |
+    $ORIGIN home.arpa.
+    $TTL 300
+
+    @ IN SOA ns1.home.arpa. hostmaster.home.arpa. (
+        2026122601
+        3600
+        600
+        604800
+        60
+    )
+
+    @ IN NS ns1.home.arpa.
+
+    ns1    IN A 192.168.1.241
+    router IN A 192.168.1.1
+
+  static.hosts: |
+    # adres nazwa, na przykład:
+    # 192.168.1.50 drukarka.home.arpa
