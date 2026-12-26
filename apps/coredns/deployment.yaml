@@ -33,6 +33,9 @@ spec:
             - name: ready
               containerPort: 8181
               protocol: TCP
+            - name: metrics
+              containerPort: 9153
+              protocol: TCP
           resources:
             requests:
               cpu: 50m
@@ -78,6 +81,8 @@ metadata:
     metallb.io/loadBalancerIPs: "192.168.1.241"
 spec:
   type: LoadBalancer
+  # Keeps the client's address, so the query log shows which device asked.
+  externalTrafficPolicy: Local
   selector:
     app: coredns-lan
   ports:
